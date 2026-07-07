@@ -13,6 +13,9 @@ ENV/
 # ── FAISS Index (auto-generated) ───────────────────────────────────────────────
 faiss_index/
 
+# ── Local SQLite auth database ────────────────────────────────────────────────
+database/auth.db
+
 # ── Uploaded Documents ────────────────────────────────────────────────────────
 uploads/
 

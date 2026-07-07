@@ -1,4 +1,5 @@
-# 🧠 Claudex – AI Agent System
+# Claudex
+## 🧠 AI Agent System
 ### Major Project | Single Agent Systems & Agent Pipelines
 
 A full-stack AI Agent application demonstrating all concepts from the course:
