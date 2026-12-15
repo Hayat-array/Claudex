@@ -1,0 +1,20 @@
+# Full AI agent, LangGraph, FAISS and local RAG dependencies.
+# For local/Docker use: pip install -r requirements-agent.txt
+-r requirements.txt
+numpy>=2.0.0
+langchain>=0.3.13
+langchain-core>=0.3.28
+langchain-community>=0.3.13
+langchain-text-splitters>=0.3.3
+langchain-groq>=0.2.3
+langchain-openai>=0.2.10
+langchain-google-genai>=2.0.7
+langgraph>=0.2.55
+faiss-cpu==1.10.0
+sentence-transformers>=3.3.1
+pypdf>=5.1.0
+langchain-huggingface>=0.1.2
+duckduckgo-search>=6.3.7
+yake==0.4.8
+tiktoken>=0.8.0
+pydantic>=2.9.2
