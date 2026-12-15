@@ -41,7 +41,8 @@ def create_app() -> Flask:
     app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB upload limit
 
     # ── CORS ───────────────────────────────────────────────────────────────────
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+    if not os.environ.get("VERCEL"):
+        CORS(app, resources={r"/api/*": {"origins": "*"}})  # Local development only
 
     # ── Register Blueprints ────────────────────────────────────────────────────
     from routes.chat import chat_bp
@@ -52,7 +53,7 @@ def create_app() -> Flask:
     # ── Serve Frontend SPA ─────────────────────────────────────────────────────
     @app.route("/")
     def index():
-        return send_from_directory("static", "index.html")
+        return send_from_directory(app.static_folder, "index.html")
 
     @app.route("/<path:path>")
     def serve_static(path):
@@ -60,7 +61,7 @@ def create_app() -> Flask:
         static_file = os.path.join(app.static_folder, path)
         if os.path.exists(static_file):
             return send_from_directory(app.static_folder, path)
-        return send_from_directory("static", "index.html")
+        return send_from_directory(app.static_folder, "index.html")
 
     # ── Error Handlers ─────────────────────────────────────────────────────────
     @app.errorhandler(404)
@@ -78,6 +79,13 @@ def create_app() -> Flask:
         from flask import jsonify
         logger.error("Internal server error: %s", e)
         return jsonify({"error": "Internal server error", "status": 500}), 500
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        return response
 
     logger.info("Flask app created | Provider: %s | Model: %s",
                 config.llm.PROVIDER, config.llm.MODEL)
