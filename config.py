@@ -15,8 +15,8 @@ load_dotenv(BASE_DIR / ".env", override=False)
 
 # ─── Flask ────────────────────────────────────────────────────────────────────
 class FlaskConfig:
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "dev-secret-change-in-prod")
-    DEBUG: bool = os.getenv("FLASK_ENV", "development") == "development"
+    SECRET_KEY: str = os.getenv("SECRET_KEY") or (os.urandom(32).hex() if os.environ.get("VERCEL") else "dev-secret-change-in-prod")
+    DEBUG: bool = not os.environ.get("VERCEL") and os.getenv("FLASK_ENV", "development") == "development"
     PORT: int = int(os.getenv("FLASK_PORT", 5000))
 
 
