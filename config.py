@@ -9,7 +9,8 @@ from dotenv import load_dotenv
 
 # Load .env file from project root
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
+RUNTIME_DIR = Path("/tmp/claudex") if os.environ.get("VERCEL") else BASE_DIR
+load_dotenv(BASE_DIR / ".env", override=False)
 
 
 # ─── Flask ────────────────────────────────────────────────────────────────────
@@ -38,8 +39,8 @@ class RAGConfig:
     CHUNK_SIZE: int = int(os.getenv("CHUNK_SIZE", 500))
     CHUNK_OVERLAP: int = int(os.getenv("CHUNK_OVERLAP", 50))
     TOP_K_RESULTS: int = int(os.getenv("TOP_K_RESULTS", 5))
-    FAISS_INDEX_PATH: str = os.getenv("FAISS_INDEX_PATH", str(BASE_DIR / "faiss_index"))
-    UPLOAD_FOLDER: str = str(BASE_DIR / "uploads")
+    FAISS_INDEX_PATH: str = os.getenv("FAISS_INDEX_PATH", str(RUNTIME_DIR / "faiss_index"))
+    UPLOAD_FOLDER: str = str(RUNTIME_DIR / "uploads")
     ALLOWED_EXTENSIONS: set = {"pdf", "txt", "md", "docx"}
 
 
@@ -78,5 +79,7 @@ class Config:
 config = Config()
 
 # Ensure upload folder exists
-os.makedirs(config.rag.UPLOAD_FOLDER, exist_ok=True)
-os.makedirs(config.rag.FAISS_INDEX_PATH, exist_ok=True)
+# Create writable directories only when needed, not during Vercel cold start.
+if not os.environ.get("VERCEL"):
+    os.makedirs(config.rag.UPLOAD_FOLDER, exist_ok=True)
+    os.makedirs(config.rag.FAISS_INDEX_PATH, exist_ok=True)
