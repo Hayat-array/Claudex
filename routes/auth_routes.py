@@ -3,6 +3,7 @@ routes/auth_routes.py – Blueprint defining authentication and user settings en
 """
 
 from __future__ import annotations
+import os
 from flask import Blueprint, request, jsonify, session
 
 from database.auth import (
@@ -16,6 +17,18 @@ from utils.logger import get_logger
 logger = get_logger("routes.auth_routes")
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
 ALLOWED_THEMES = {"dark", "light", "cyberpunk"}
+
+@auth_bp.before_request
+def require_durable_auth_storage():
+    # Instance-local SQLite disappears on serverless redeploys and cold starts.
+    # Do not accept registrations or logins that cannot persist.
+    if os.environ.get("VERCEL") and not os.environ.get("MONGODB_URI"):
+        if request.endpoint != "auth.me" and request.endpoint != "auth.logout":
+            return jsonify({
+                "error": "Account features require MONGODB_URI in Vercel Environment Variables.",
+                "code": "AUTH_STORAGE_NOT_CONFIGURED",
+            }), 503
+
 
 
 @auth_bp.route("/auth/signup", methods=["POST"])

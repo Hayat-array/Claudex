@@ -29,13 +29,17 @@ chat_bp = Blueprint("chat", __name__, url_prefix="/api")
 @chat_bp.route("/health", methods=["GET"])
 def health():
     """Health check endpoint."""
-    from rag.retriever import has_knowledge
+    if os.environ.get("VERCEL"):
+        has_docs = False  # Local FAISS model is unavailable in the small serverless runtime.
+    else:
+        from rag.retriever import has_knowledge
+        has_docs = has_knowledge()
     return jsonify({
         "status": "ok",
         "llm_provider": config.llm.PROVIDER,
         "llm_model": config.llm.MODEL,
         "vector_store": config.rag.VECTOR_STORE,
-        "has_documents": has_knowledge(),
+        "has_documents": has_docs,
         "version": "1.0.0",
     })
 
@@ -79,6 +83,11 @@ def chat():
     query = sanitize_query(query)
 
     logger.info("POST /api/chat | session=%s | query='%s…'", session_id, query[:50])
+
+    # Vercel uses the lightweight Groq API instead of the heavyweight local
+    # LangGraph/FAISS stack. This keeps chat working in the serverless bundle.
+    if os.environ.get("VERCEL"):
+        return _serverless_chat(query, session_id)
 
     # ── Run agent ──────────────────────────────────────────────────────────────
     try:
@@ -132,6 +141,11 @@ def upload():
             "success":     true
         }
     """
+    if os.environ.get("VERCEL"):
+        return jsonify({
+            "error": "Document RAG uploads require persistent vector storage and are not available in this Vercel deployment.",
+            "success": False,
+        }), 503
     if "file" not in request.files:
         return jsonify({"error": "No file provided. Use field name 'file'"}), 400
 
@@ -209,6 +223,8 @@ def clear():
 @chat_bp.route("/reset-knowledge", methods=["POST"])
 def reset_knowledge():
     """Reset (delete) all uploaded documents from the vector store."""
+    if os.environ.get("VERCEL"):
+        return jsonify({"error": "Local FAISS RAG is unavailable in Vercel.", "success": False}), 503
     try:
         from rag.vectorstore import reset_vectorstore
         reset_vectorstore()
@@ -227,3 +243,51 @@ def metrics():
         "aggregate": agg,
         "note": "Detailed metrics require MongoDB. Add MONGODB_URI to .env",
     })
+
+
+def _serverless_chat(query: str, session_id: str):
+    """Direct Groq completion: safe lightweight fallback, not full agent/RAG."""
+    from config import config
+    from requests import post
+    api_key = config.llm.GROQ_API_KEY
+    if not api_key:
+        return jsonify({
+            "error": "Chat requires GROQ_API_KEY in Vercel Environment Variables.",
+            "code": "LLM_NOT_CONFIGURED",
+        }), 503
+    try:
+        response = post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": config.llm.MODEL,
+                "messages": [
+                    {"role": "system", "content": "You are Claudex, a helpful AI assistant. Answer accurately. Do not claim that tools or RAG were used."},
+                    {"role": "user", "content": query},
+                ],
+                "temperature": config.llm.TEMPERATURE,
+                "max_tokens": config.llm.MAX_TOKENS,
+            },
+            timeout=25,
+        )
+        response.raise_for_status()
+        answer = response.json()["choices"][0]["message"]["content"]
+        return jsonify({
+            "session_id": session_id,
+            "query": query,
+            "response": answer,
+            "route": "direct_llm",
+            "tool_name": None,
+            "plan": "Direct Groq completion (serverless mode)",
+            "trajectory": [],
+            "metrics": {"success": True},
+        })
+    except Exception:
+        logger.exception("Serverless chat request failed")
+        return jsonify({
+            "error": "The chat provider is unavailable. Check GROQ_API_KEY and Vercel Runtime Logs.",
+            "code": "LLM_REQUEST_FAILED",
+        }), 502

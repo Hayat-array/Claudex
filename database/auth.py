@@ -17,7 +17,7 @@ from database.mongodb import _get_db
 
 logger = get_logger("database.auth")
 
-DB_PATH = os.path.join(config.base_dir, "database", "auth.db")
+DB_PATH = os.path.join("/tmp/claudex" if os.environ.get("VERCEL") else config.base_dir, "database", "auth.db")
 
 
 def init_auth_db():
