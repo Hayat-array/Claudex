@@ -1,5 +1,18 @@
 # Vercel deployment guide — Claudex
 
+## 5.79 GB bundle failure — old preview branch (December 16, 2026)
+
+The failed Vercel preview deployment cloned **`ci-python-compile-20261215` at `ac889c4`**, not the fixed `main` branch. Its old `requirements.txt` installs Torch, sentence-transformers, LangChain, FAISS and other ML libraries, producing a **5,789.69 MB** bundle above the 500 MB function limit.
+
+**Do not click Redeploy on that failed preview.** That repeats the old source. Deploy the latest commit from **`main`** (or a new preview branch based on the fixed `main`). The current main installs only a lightweight Flask/requests/pymongo runtime; heavy local AI dependencies are stored in `requirements-agent.txt`.
+
+A GitHub Action now checks for heavyweight dependencies and measures installed runtime packages against a 300 MiB budget. This is not a measurement of Vercel's entire function package and does not guarantee a successful live build.
+
+For Production: **Settings → Git** should reference `Hayat-array/Claudex` with branch `main`. **Deployments → Create Deployment → Production** should use the latest `main` source. The old CI-only PR/preview branch is obsolete.
+
+---
+
+
 The previous URL `https://claudex-six.vercel.app` showed **404 DEPLOYMENT_NOT_FOUND**. This is a Vercel platform error (missing deployment/alias), not a Flask route 404. New GitHub code alone cannot attach a missing domain.
 
 ## Re-deploy on Vercel
